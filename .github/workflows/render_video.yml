@@ -45,19 +45,20 @@ jobs:
         run: |
           python render_studio.py --out-dir out
 
-      - name: Publish Release Assets (render-${{ inputs.job_id }})
+      - name: Publish Release Assets
         env:
           GH_TOKEN: ${{ github.token }}
+          JOB_ID: ${{ inputs.job_id }}
         run: |
-          TAG="render-${{ inputs.job_id }}"
+          TAG="render-${JOB_ID}"
           gh release delete "$TAG" --yes || true
           FILES=()
           for f in out/youtube_4k.mp4 out/short_9x16.mp4 out/thumb.jpg out/result.json; do
             if [ -f "$f" ]; then FILES+=("$f"); fi
           done
           gh release create "$TAG" "${FILES[@]}" \
-            --title "Render ${{ inputs.job_id }}" \
-            --notes "Zero-watermark 4K render generated automatically by yt-automation-studio."
+            --title "Render ${JOB_ID}" \
+            --notes "Zero-watermark 4K render generated automatically by arixo 4K Studio."
 
       - name: Prune releases older than 7 days
         env:
