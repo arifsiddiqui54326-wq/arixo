@@ -1,5 +1,5 @@
 out/
-out_test/
+out_test*/
 __pycache__/
 *.mp4
 *.mp3
