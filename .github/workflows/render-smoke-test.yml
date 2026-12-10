@@ -1,0 +1,39 @@
+name: Isolated render smoke test
+on:
+  push:
+    branches:
+      - veytroma-render-check-20261210
+permissions:
+  contents: read
+jobs:
+  render-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 5ae98f1adea3fce809abacba85ff71b580e9b643
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install renderer dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-core fonts-dejavu-core fonts-liberation
+          pip install -r requirements.txt
+          playwright install chromium --with-deps
+      - name: Render synthetic fixture locally
+        run: |
+          cat > "$RUNNER_TEMP/fixture.json" <<'EOF'
+          {"topicTitle":"Render pipeline smoke test","voice":"hi-IN-MadhurNeural","rate":"+0%","youtubeSections":[{"title":"Render Test","headline":"Render Test","spokenLines":"नमस्ते। यह केवल वीडियो और आवाज़ की जाँच है।","captionLines":"नमस्ते। यह केवल वीडियो और आवाज़ की जाँच है।","bullets":["Smoke test only"]}]}
+          EOF
+          timeout 300s env -u ELEVENLABS_API_KEY python render_studio.py --manifest "$RUNNER_TEMP/fixture.json" --out-dir "$RUNNER_TEMP/render-preview"
+      - name: Verify both videos decode with sound
+        run: |
+          for output in youtube_4k.mp4 short_9x16.mp4; do
+            file="$RUNNER_TEMP/render-preview/$output"
+            test -s "$file"
+            ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 "$file" | grep -qx aac
+            ffmpeg -v error -xerror -i "$file" -map 0:v:0 -map 0:a:0 -f null -
+          done
