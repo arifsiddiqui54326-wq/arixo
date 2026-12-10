@@ -4,8 +4,8 @@
   "referenceUrl": "https://github.com/Azure/PyRIT",
   "accentHex": "#00E5FF",
   "voice": "hi-IN-MadhurNeural",
-  "rate": "+6%",
-  "pitch": "-2Hz",
+  "rate": "+22%",
+  "pitch": "+0Hz",
   "thumbnailSpec": {
     "topicChip": "AI SECURITY 2026",
     "hookHeadline": "AI AGENT HACKED?",
