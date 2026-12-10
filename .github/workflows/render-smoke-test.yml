@@ -37,3 +37,39 @@ jobs:
             ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 "$file" | grep -qx aac
             ffmpeg -v error -xerror -i "$file" -map 0:v:0 -map 0:a:0 -f null -
           done
+      - name: Package encrypted synthetic test output
+        run: |
+          cat > "$RUNNER_TEMP/receiver.pub" <<'EOF'
+          -----BEGIN PUBLIC KEY-----
+          MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAz7z2+sRSYSi/76XBcAnQ
+          30G4b86akRfGyAXFMepxmGP3TW4KOG5vZwZVXXE93BJX5uVCO9T40JePDKZ1/WDl
+          tYEb4URdOxoBuBtKq1eV3vOTE+rcjaL6N9Z5SGvNnHolO8u2LLhqblgA1TxeSVKh
+          fSXLYcB90MBFJa6CA/91D7X6lq1TBhe3ior+a+BBDSuOOWHmmE1RLMHit7TDkXG2
+          qvQdTFvztu11DEGg4M2pWBloTtEv1a1dP6m/lWltWUhosZEFF6pNxpx0enHLMbIj
+          hWKDlD5WGGs1vRK74MqDGUXjs/QcEIlD3jaJa/YoOnA08+/74Ta7avkIPbFnfO2x
+          9wlxtXxyWmLv0Fteq8hrzE0FRs1IjE0l8wgZkx3FwkX2nbkrK5Ac9jlx/IPNdrI9
+          rSf84wCNlWNTaCvS/sJVs0/SQQb1g33q8KQSqLUCqD3vEwVDVpE6UIZYGqSkj113
+          6C0ZflRwc4YU+jWNEryXnmOkjLdLO6oLQnxzU4Gzr+uvAgMBAAE=
+          -----END PUBLIC KEY-----
+          EOF
+          node <<'JS'
+          const crypto=require('node:crypto'),fs=require('node:fs'),path=require('node:path');
+          const dir=process.env.RUNNER_TEMP;
+          const src=fs.readFileSync(path.join(dir,'render-preview','short_9x16.mp4'));
+          if(src.length>1024*1024) throw Error('QA size cap');
+          const key=crypto.randomBytes(32),iv=crypto.randomBytes(12),c=crypto.createCipheriv('aes-256-gcm',key,iv);
+          c.setAAD(Buffer.from('veytroma-synthetic-qa-v1'));
+          const body=Buffer.concat([Buffer.from('VYT1'),iv,c.update(src),c.final(),c.getAuthTag()]);
+          const wrapped=crypto.publicEncrypt({key:fs.readFileSync(path.join(dir,'receiver.pub')),oaepHash:'sha256'},key);
+          const n=Buffer.alloc(2);n.writeUInt16BE(wrapped.length);
+          fs.writeFileSync(path.join(dir,'fixture.vyt'),Buffer.concat([n,wrapped,body]));
+          console.log('QA original SHA-256',crypto.createHash('sha256').update(src).digest('hex'));
+          JS
+      - name: Store encrypted QA fixture only
+        uses: actions/upload-artifact@v4
+        with:
+          name: veytroma-encrypted-qa-fixture
+          path: ${{ runner.temp }}/fixture.vyt
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
